@@ -35,7 +35,7 @@
             </li>
 
             <li>
-                <a href="${pageContext.request.contextPath}/SvFacturacion" class="sidebar-link">
+                <a href="${pageContext.request.contextPath}/facturacion" class="sidebar-link">
                     <i class="fas fa-file-invoice-dollar"></i> Facturación
                 </a>
             </li>

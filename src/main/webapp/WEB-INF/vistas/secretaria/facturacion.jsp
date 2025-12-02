@@ -39,7 +39,7 @@
             <li>
                 <a href="${pageContext.request.contextPath}/SvInventario" class="sidebar-link">
                     <i class="fas fa-boxes"></i> Inventario
-                </a>
+                </a>2
             </li>
             <li style="margin-top: auto;">
                 <a href="${pageContext.request.contextPath}/SvLogout" class="sidebar-link text-danger">
@@ -51,8 +51,10 @@
 
     <main class="main-content">
         <h2 class="fw-bold mb-4">Generar Factura</h2>
-
-        <form action="${pageContext.request.contextPath}/SvFacturacion" method="POST">
+        <a href="${pageContext.request.contextPath}/facturacion/pdf?id=${factura.idFactura}" target="_blank" class="btn btn-sm btn-danger">
+            <i class="fas fa-file-pdf"></i> PDF
+        </a>
+        <form action="${pageContext.request.contextPath}/facturacion" method="POST">
 
             <input type="hidden" name="accion" value="generar">
 

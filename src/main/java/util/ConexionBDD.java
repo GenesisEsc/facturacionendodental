@@ -21,7 +21,7 @@ public class ConexionBDD {
      * Representan el username y password del usuario necesarias para conectarnos a MySQL.
      * */
     private static String username="root";
-    private static String password="misifu";
+    private static String password="Mysql123";
 
     /*
      *metodo de la clase que retorna un objeto de tipo connection, lanza excepciones SQL y

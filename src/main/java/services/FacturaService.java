@@ -7,6 +7,6 @@ import java.util.Optional;
 public interface FacturaService {
     List<Factura> listar();
     Optional<Factura> porId(int id);
-    void guardar(Factura factura);
+    int guardar(Factura factura);
     void calcularTotales(Factura factura);
 }

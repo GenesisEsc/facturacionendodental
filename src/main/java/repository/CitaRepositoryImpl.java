@@ -219,4 +219,41 @@ public class CitaRepositoryImpl implements CitaRepository {
         c.setOdontologo(o);
         return c;
     }
+
+    @Override
+    public List<Cita> listarPendientesDeFacturacion() throws SQLException {
+        List<Cita> citas = new ArrayList<>();
+        // SQL: Seleccionamos citas que NO tienen correspondencia en la tabla facturas
+        // Y hacemos JOIN con Pacientes para mostrar el nombre en el Select del JSP
+        String sql = "SELECT c.id_cita, c.fecha_hora, c.motivo, " +
+                "p.id_paciente, p.nombres, p.apellidos, p.cedula " +
+                "FROM citas c " +
+                "INNER JOIN pacientes p ON c.id_paciente = p.id_paciente " +
+                "LEFT JOIN facturas f ON c.id_cita = f.id_cita " +
+                "WHERE f.id_factura IS NULL " +
+                "AND c.estado != 'Cancelada' " + // Excluimos canceladas
+                "ORDER BY c.fecha_hora DESC";
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+
+            while (rs.next()) {
+                Cita c = new Cita();
+                c.setIdCita(rs.getInt("id_cita"));
+                c.setFechaHora(rs.getTimestamp("fecha_hora").toLocalDateTime());
+                c.setMotivo(rs.getString("motivo"));
+
+                // Reconstruimos el objeto Paciente (mínimo necesario para mostrar)
+                Paciente p = new Paciente();
+                p.setIdPaciente(rs.getInt("id_paciente"));
+                p.setNombres(rs.getString("nombres"));
+                p.setApellidos(rs.getString("apellidos"));
+                p.setCedula(rs.getString("cedula"));
+
+                c.setPaciente(p);
+
+                citas.add(c);
+            }
+        }
+        return citas;
+    }
 }

@@ -19,4 +19,7 @@ public interface CitaRepository {
 
     // Validar disponibilidad: ¿El doctor ya tiene cita a esa hora?
     boolean existeCitaEnHorario(int idOdontologo, LocalDateTime fechaHora) throws SQLException;
+
+    // Nuevo metodo para factura
+    List<Cita> listarPendientesDeFacturacion() throws SQLException;
 }

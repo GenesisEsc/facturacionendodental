@@ -108,28 +108,41 @@ public class GenerarFacturaPdfServlet extends HttpServlet {
         document.add(new Paragraph(" "));
 
         // --- TABLA DE DETALLES ---
-        // Nota: Como tu modelo Factura actual NO tiene una lista de items (List<DetalleFactura>),
-        // solo podemos mostrar los datos generales o la descripción de la cita.
-        // Si implementas los detalles luego, aquí harías un for-loop como en tu ejemplo del carrito.
-
         PdfPTable table = new PdfPTable(4);
         table.setWidthPercentage(100);
         table.setWidths(new float[]{3, 1, 1, 1}); // Anchos relativos
 
-        // Cabecera
+        // Cabeceras
         agregarCeldaEncabezado(table, "Descripción / Servicio", negritaFont);
         agregarCeldaEncabezado(table, "Cant.", negritaFont);
         agregarCeldaEncabezado(table, "Precio", negritaFont);
         agregarCeldaEncabezado(table, "Total", negritaFont);
 
-        // Fila Única (Basada en tu modelo actual que agrupa por cita)
-        // Aquí mostramos el motivo de la cita como descripción
-        String descripcion = "Servicios Dentales - Cita #" + factura.getCita().getIdCita();
+        // --- BUCLE PARA ITEMS REALES ---
+        if (factura.getDetalles() != null) {
+            for (models.DetalleFactura d : factura.getDetalles()) {
+                // Determinar nombre (Servicio o Producto)
+                String nombreItem = "Item";
+                if (d.getServicio() != null && d.getServicio().getNombre() != null) {
+                    nombreItem = d.getServicio().getNombre();
+                } else if (d.getProducto() != null && d.getProducto().getNombre() != null) {
+                    nombreItem = d.getProducto().getNombre();
+                } else {
+                    nombreItem = d.getTipoItem(); // Fallback
+                }
 
-        table.addCell(new Phrase(descripcion, normalFont));
-        table.addCell(new Phrase("1", normalFont)); // Cantidad global 1 por ahora
-        table.addCell(new Phrase("$" + factura.getSubtotal(), normalFont));
-        table.addCell(new Phrase("$" + factura.getSubtotal(), normalFont));
+                // Agregar fila
+                table.addCell(new Phrase(nombreItem, normalFont));
+                table.addCell(new Phrase(String.valueOf(d.getCantidad()), normalFont));
+                table.addCell(new Phrase("$" + d.getPrecioUnitario(), normalFont));
+                table.addCell(new Phrase("$" + d.getSubtotalItem(), normalFont));
+            }
+        } else {
+            table.addCell(new Phrase("Sin detalles", normalFont));
+            table.addCell(new Phrase("-", normalFont));
+            table.addCell(new Phrase("-", normalFont));
+            table.addCell(new Phrase("-", normalFont));
+        }
 
         document.add(table);
         document.add(new Paragraph(" "));

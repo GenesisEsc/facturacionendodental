@@ -74,4 +74,16 @@ public class CitaServiceImpl implements CitaService {
             throw new ServiceJdbcException("Error al guardar: " + e.getMessage(), e);
         }
     }
+
+    @Override
+    public List<Cita> listarPendientesDeFacturacion() throws SQLException {
+        try {
+            //Llamamos al repositorio que tiene el SQL "LEFT JOIN... IS NULL"
+            return repository.listarPendientesDeFacturacion();
+
+        } catch (SQLException e) {
+            // Manejamos el error sin romper el programa, lanzando tu excepción personalizada
+            throw new ServiceJdbcException("Error al listar citas pendientes de facturación: " + e.getMessage(), e);
+        }
+    }
 }

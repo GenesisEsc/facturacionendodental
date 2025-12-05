@@ -65,6 +65,7 @@ public class Factura {
     public Cita getCita() { return cita; }
     public void setCita(Cita cita) { this.cita = cita; }
 
+    //agrego una lista para almacenar los objetos detallefactura
     public List<DetalleFactura> getDetalles() {
         return detalles;
     }

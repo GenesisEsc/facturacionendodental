@@ -29,7 +29,7 @@
             </li>
 
             <li>
-                <a href="${pageContext.request.contextPath}/SvCitas" class="sidebar-link">
+                <a href="${pageContext.request.contextPath}/citas" class="sidebar-link">
                     <i class="fas fa-calendar-alt"></i> Agenda
                 </a>
             </li>

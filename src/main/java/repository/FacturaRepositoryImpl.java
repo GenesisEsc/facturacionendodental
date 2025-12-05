@@ -45,53 +45,34 @@ public class FacturaRepositoryImpl implements FacturaRepository {
     }
 
     @Override
-    public void guardar(Factura factura) throws SQLException {
+    public int guardar(Factura factura) throws SQLException {
         String sqlInsertFactura = "INSERT INTO facturas (id_cita, fecha_emision, identificacion_cliente, nombre_cliente_factura, direccion_cliente, subtotal, monto_iva, total_pagar, metodo_pago) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        // Usaremos DetalleFacturaRepositoryImpl para insertar detalles usando la misma conexión/tx
-        boolean oldAutoCommit = conn.getAutoCommit();
-        try {
-            conn.setAutoCommit(false); // inicio tx
 
-            try (PreparedStatement stmt = conn.prepareStatement(sqlInsertFactura, Statement.RETURN_GENERATED_KEYS)) {
-                stmt.setInt(1, factura.getCita().getIdCita());
-                stmt.setTimestamp(2, Timestamp.valueOf(factura.getFechaEmision()));
-                stmt.setString(3, factura.getIdentificacionCliente());
-                stmt.setString(4, factura.getNombreClienteFactura());
-                stmt.setString(5, factura.getDireccionCliente());
-                stmt.setBigDecimal(6, factura.getSubtotal());
-                stmt.setBigDecimal(7, factura.getMontoIva());
-                stmt.setBigDecimal(8, factura.getTotalPagar());
-                stmt.setString(9, factura.getMetodoPago());
-                stmt.executeUpdate();
+        try (PreparedStatement stmt = conn.prepareStatement(sqlInsertFactura, Statement.RETURN_GENERATED_KEYS)) {
+            stmt.setInt(1, factura.getCita().getIdCita());
+            stmt.setTimestamp(2, Timestamp.valueOf(factura.getFechaEmision()));
+            stmt.setString(3, factura.getIdentificacionCliente());
+            stmt.setString(4, factura.getNombreClienteFactura());
+            stmt.setString(5, factura.getDireccionCliente());
+            stmt.setBigDecimal(6, factura.getSubtotal());
+            stmt.setBigDecimal(7, factura.getMontoIva());
+            stmt.setBigDecimal(8, factura.getTotalPagar());
+            stmt.setString(9, factura.getMetodoPago());
 
-                try (ResultSet rsKeys = stmt.getGeneratedKeys()) {
-                    if (rsKeys.next()) {
-                        int generatedId = rsKeys.getInt(1);
-                        factura.setIdFactura(generatedId);
-                    } else {
-                        throw new SQLException("No se obtuvo id generado para la factura.");
-                    }
+            stmt.executeUpdate();
+
+            try (ResultSet rsKeys = stmt.getGeneratedKeys()) {
+                if (rsKeys.next()) {
+                    int generatedId = rsKeys.getInt(1);
+                    factura.setIdFactura(generatedId);
+                    return generatedId;
+                } else {
+                    throw new SQLException("No se obtuvo id generado para la factura.");
                 }
             }
-
-            // Insertar detalles si vienen
-            if (factura instanceof models.Factura) {
-                // Aquí asumimos que el Service ya llenó factura con lista de detalles en memory.
-                // Si añades un campo List<DetalleFactura> en Factura, úsalo. Sino pasa la lista por parámetro.
-            }
-
-            // Si tienes la lista de detalles dentro de Factura (recomiendo):
-            // DetalleFacturaRepositoryImpl detalleRepo = new DetalleFacturaRepositoryImpl(conn);
-            // detalleRepo.guardar(factura.getDetalles());
-
-            conn.commit();
-        } catch (SQLException ex) {
-            conn.rollback();
-            throw ex;
-        } finally {
-            conn.setAutoCommit(oldAutoCommit);
         }
     }
+
 
 
     private Factura crearFactura(ResultSet rs) throws SQLException {

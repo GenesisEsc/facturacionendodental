@@ -5,6 +5,6 @@ import java.sql.SQLException;
 import java.util.List;
 
 public interface DetalleFacturaRepository {
-    void guardar(List<DetalleFactura> detalles) throws SQLException;
+    void guardar(int idFactura, List<DetalleFactura> detalles) throws SQLException;
     List<DetalleFactura> listarPorFactura(int idFactura) throws SQLException;
 }

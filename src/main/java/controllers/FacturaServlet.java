@@ -5,12 +5,12 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import models.Cita;
-import models.Factura;
+import models.*;
 import services.*;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,100 +20,152 @@ import java.util.List;
 public class FacturaServlet extends HttpServlet {
 
     @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        Connection conn = (Connection) req.getAttribute("conn");
-        // 1. Servicios
-        FacturaService service = new FacturaServiceImpl(conn);
-        CitaService citaService = new CitaServiceImpl(conn);
-        ProductoService prodService = new ProductoServiceImpl(conn);
-        ServicioService servicioService = new ServicioServiceImpl(conn);
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
 
-        // 1. Cargar historial de facturas
+        Connection conn = (Connection) req.getAttribute("conn");
+
+        FacturaService facturaService = new FacturaServiceImpl(conn);
+        CitaService citaService = new CitaServiceImpl(conn);
+        ServicioService servicioService = new ServicioServiceImpl(conn);
+        ProductoService productoService = new ProductoServiceImpl(conn);
+
         try {
-            List<Factura> facturas = service.listar();
+            // FACTURAS
+            List<Factura> facturas = facturaService.listar();
             req.setAttribute("facturas", facturas);
 
-            // 2. Aquí deberías descomentar esto cuando tengas el CitaService listo
-            // CitaService citaService = new CitaServiceImpl(conn);
-            // req.setAttribute("citasPendientes", citaService.listarPendientesDePago());
+            // TODAS LAS CITAS
+            List<Cita> citasPendientes = citaService.listarPendientesDeFacturacion();
+            req.setAttribute("citasPendientes", citasPendientes);
+
+            // TODOS LOS SERVICIOS
+            List<Servicio> servicios = servicioService.listar();
+            req.setAttribute("servicios", servicios);
+
+            // TODOS LOS PRODUCTOS
+            List<Producto> productos = productoService.listar();
+            req.setAttribute("productos", productos);
 
         } catch (Exception e) {
-            req.setAttribute("error", "Error al cargar datos: " + e.getMessage());
+            req.setAttribute("error", "Error cargando datos: " + e.getMessage());
         }
 
-        getServletContext().getRequestDispatcher("/WEB-INF/vistas/secretaria/facturacion.jsp").forward(req, resp);
+        getServletContext().getRequestDispatcher(
+                "/WEB-INF/vistas/secretaria/facturacion.jsp"
+        ).forward(req, resp);
     }
 
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
         String accion = request.getParameter("accion");
+        if (!"generar".equalsIgnoreCase(accion)) {
+            response.sendRedirect(request.getContextPath() + "/facturacion");
+            return;
+        }
 
-        if ("generar".equalsIgnoreCase(accion)) {
-            try {
-                // 1) datos generales
-                int idCita = Integer.parseInt(request.getParameter("id_cita"));
-                String identificacion = request.getParameter("identificacion_cliente");
-                String nombreCliente = request.getParameter("nombre_cliente_factura");
-                String direccion = request.getParameter("direccion_cliente");
-                String metodoPago = request.getParameter("metodo_pago");
+        try {
+            Connection conn = (Connection) request.getAttribute("conn");
+            FacturaService facturaService = new FacturaServiceImpl(conn);
 
-                // 2) arrays de detalle
-                String[] tipos = request.getParameterValues("tipo_item[]"); // o "tipo_item"
-                String[] ids = request.getParameterValues("id_item[]");
-                String[] cantidades = request.getParameterValues("cantidad[]");
-                String[] precios = request.getParameterValues("precio_unitario[]");
-                String[] zonas = request.getParameterValues("diente_o_zona[]");
+            // 2) Datos de Cabecera
+            int idCita = Integer.parseInt(request.getParameter("id_cita"));
+            String identificacion = request.getParameter("identificacion_cliente");
+            String nombreCliente = request.getParameter("nombre_cliente_factura");
+            String direccion = request.getParameter("direccion_cliente");
+            String metodoPago = request.getParameter("metodo_pago");
 
-                // Conexión (obtén desde tu pool / util)
-                Connection conn = // tu método para obtener conexión
-                        // Instanciar services con la conexión
-                        services.FacturaServiceImpl FacturaService = new services.FacturaServiceImpl(conn);
+            // 3) Arrays de detalles (USANDO LOS NUEVOS NOMBRES)
+            String[] tipos = request.getParameterValues("detalle_tipo");
+            String[] ids = request.getParameterValues("detalle_id");
+            String[] cantidades = request.getParameterValues("detalle_cantidad");
+            String[] precios = request.getParameterValues("detalle_precio");
+            String[] zonas = request.getParameterValues("detalle_zona");
 
-                models.Factura factura = new models.Factura();
-                factura.setCita(new models.Cita()); factura.getCita().setIdCita(idCita);
-                factura.setIdentificacionCliente(identificacion);
-                factura.setNombreClienteFactura(nombreCliente);
-                factura.setDireccionCliente(direccion);
-                factura.setMetodoPago(metodoPago);
-                factura.setFechaEmision(java.time.LocalDateTime.now());
+            // DEBUG: Ver qué llega realmente
+            System.out.println("--- DEBUG NUEVO ---");
+            System.out.println("Tipos: " + (tipos != null ? tipos.length : "null"));
+            System.out.println("IDs: " + (ids != null ? ids.length : "null"));
+            System.out.println("Cantidades: " + (cantidades != null ? cantidades.length : "null"));
 
-                // Armamos lista de detalles
-                List<models.DetalleFactura> detalles = new ArrayList<>();
-                for (int i = 0; i < tipos.length; i++) {
-                    String tipo = tipos[i];
-                    int cantidad = Integer.parseInt(cantidades[i]);
-                    java.math.BigDecimal precio = new java.math.BigDecimal(precios[i]).setScale(2, java.math.RoundingMode.HALF_UP);
-
-                    models.DetalleFactura d = new models.DetalleFactura();
-                    d.setTipoItem(tipo.equalsIgnoreCase("Servicio") ? "Servicio" : "Producto");
-                    d.setCantidad(cantidad);
-                    d.setPrecioUnitario(precio);
-                    d.setSubtotalItem(precio.multiply(new java.math.BigDecimal(cantidad)).setScale(2, java.math.RoundingMode.HALF_UP));
-                    if (zonas != null && zonas.length > i) d.setDienteOZona(zonas[i]);
-
-                    // Cargar objeto servicio/producto con id
-                    int idItem = Integer.parseInt(ids[i]);
-                    if (tipo.equalsIgnoreCase("Servicio")) {
-                        models.Servicio s = new models.Servicio();
-                        s.setIdServicio(idItem);
-                        d.setServicio(s);
-                    } else {
-                        models.Producto p = new models.Producto();
-                        p.setIdProducto(idItem);
-                        d.setProducto(p);
-                    }
-                    detalles.add(d);
-                }
-                factura.setDetalles(detalles);
-
-                // 3) validar + calcular + guardar mediante service (service usará repos en tx)
-                FacturaService.calcularTotales(factura);
-                FacturaService.guardar(factura); // asegurate que FacturaServiceImpl.llame al repo que guarda factura+detalles en tx
-
-                // redirect o respuesta
-                response.sendRedirect(request.getContextPath() + "/facturacion?success=1&id=" + factura.getIdFactura());
-            } catch (Exception e) {
-                throw new ServletException(e);
+            // VALIDACIÓN ESTRICTA
+            if (tipos == null || ids == null || cantidades == null || precios == null || ids.length == 0) {
+                throw new ServletException("Error: Faltan datos de los items. Revise la consola del servidor.");
             }
+
+            // --- DEBUG EN CONSOLA (Revisa esto en el log de tu servidor) ---
+            System.out.println("--- INICIO DEBUG FACTURA ---");
+            System.out.println("Tipos recibidos: " + (tipos != null ? tipos.length : "NULL"));
+            if (tipos != null) {
+                for (int i = 0; i < tipos.length; i++) {
+                    System.out.println("Item " + i + ": " + tipos[i] + " - ID: " + ids[i]);
+                }
+            }
+            System.out.println("--- FIN DEBUG FACTURA ---");
+
+            // Validación: Si tipos es null o vacío, lanzar error
+            if (tipos == null || ids == null || cantidades == null || precios == null || ids.length == 0) {
+                throw new ServletException("La factura debe tener al menos un item válido. (Lista vacía recibida)");
+            }
+
+            Factura factura = new Factura();
+            Cita c = new Cita();
+            c.setIdCita(idCita);
+            factura.setCita(c);
+            factura.setIdentificacionCliente(identificacion);
+            factura.setNombreClienteFactura(nombreCliente);
+            factura.setDireccionCliente(direccion);
+            factura.setMetodoPago(metodoPago);
+            factura.setFechaEmision(LocalDateTime.now());
+
+            List<DetalleFactura> detalles = new ArrayList<>();
+
+            for (int i = 0; i < tipos.length; i++) {
+                // Protección contra valores vacíos si el array trae basura
+                if (ids[i] == null || ids[i].trim().isEmpty()) continue;
+
+                DetalleFactura d = new DetalleFactura();
+                String tipo = tipos[i];
+                int cantidad = Integer.parseInt(cantidades[i]);
+                BigDecimal precio = new BigDecimal(precios[i]).setScale(2, RoundingMode.HALF_UP);
+                int idItem = Integer.parseInt(ids[i]);
+                String zona = (zonas != null && i < zonas.length) ? zonas[i] : "-";
+
+                d.setTipoItem(tipo);
+                d.setCantidad(cantidad);
+                d.setPrecioUnitario(precio);
+                d.setDienteOZona(zona);
+
+                // Calculamos subtotal línea
+                BigDecimal subtotalLinea = precio.multiply(new BigDecimal(cantidad)).setScale(2, RoundingMode.HALF_UP);
+                d.setSubtotalItem(subtotalLinea);
+
+                if (tipo.equalsIgnoreCase("Servicio")) {
+                    Servicio s = new Servicio();
+                    s.setIdServicio(idItem);
+                    d.setServicio(s);
+                } else {
+                    Producto p = new Producto();
+                    p.setIdProducto(idItem);
+                    d.setProducto(p);
+                }
+                detalles.add(d);
+            }
+
+            // Asignamos detalles y guardamos
+            factura.setDetalles(detalles);
+
+            // IMPORTANTE: El Service calcula los totales basándose en esta lista
+            int idFactura = facturaService.guardar(factura);
+
+            response.sendRedirect(request.getContextPath() + "/facturacion?exito=true&id=" + idFactura);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            throw new ServletException("Error generando factura: " + e.getMessage(), e);
         }
     }
 }
